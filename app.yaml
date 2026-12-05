@@ -1,0 +1,30 @@
+# Google App Engine (standard environment) configuration.
+# Fill in the DB_ values before deploying (see README.md).
+# Don't commit real passwords to a public repo.
+runtime: php83
+entrypoint: serve index.php
+
+env_variables:
+  APP_ENV: production
+  APP_TIMEZONE: America/New_York
+  DB_SOCKET: /cloudsql/YOUR_PROJECT_ID:YOUR_REGION:fish-game-sql-instance
+  DB_NAME: fishgame
+  # player pages
+  DB_USER: fishgame_app
+  DB_PASS: CHANGE_ME_app
+  # admin (moderation) pages
+  DB_ADMIN_USER: fishgame_admin
+  DB_ADMIN_PASS: CHANGE_ME_admin
+
+# Sessions are stored on the instance, so keep a single instance.
+automatic_scaling:
+  min_instances: 0
+  max_instances: 1
+
+handlers:
+  - url: /static
+    static_dir: static
+    secure: always
+  - url: /.*
+    script: auto
+    secure: always
