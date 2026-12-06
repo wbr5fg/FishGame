@@ -17,6 +17,8 @@
 --   6. A fish's type never changes.
 --   7. The app can never create an admin, and admins can't be deleted
 --      through the app or by other admins (only by a developer).
+--   8. Through the app, catchProgress only moves forward, one step at a
+--      time (you can't skip a fish in the catch order or lose progress).
 -- =====================================================================
 USE fishgame;
 
@@ -28,6 +30,7 @@ DROP TRIGGER IF EXISTS acts_check_type;
 DROP TRIGGER IF EXISTS fish_type_locked;
 DROP TRIGGER IF EXISTS user_no_app_admins;
 DROP TRIGGER IF EXISTS user_protect_admins;
+DROP TRIGGER IF EXISTS user_progress_forward;
 
 DELIMITER $$
 
@@ -116,6 +119,19 @@ BEGIN
   IF OLD.isAdmin = 1 AND SUBSTRING_INDEX(USER(), '@', 1) IN ('fishgame_app', 'fishgame_admin') THEN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'Admin accounts can only be removed by a developer.';
+  END IF;
+END$$
+
+-- Rule 8. Developers (other accounts) may still fix progress by hand.
+CREATE TRIGGER user_progress_forward
+BEFORE UPDATE ON `user`
+FOR EACH ROW
+BEGIN
+  IF NEW.catchProgress <> OLD.catchProgress
+     AND NEW.catchProgress <> OLD.catchProgress + 1
+     AND SUBSTRING_INDEX(USER(), '@', 1) IN ('fishgame_app', 'fishgame_admin') THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Catch progress can only go up one fish at a time.';
   END IF;
 END$$
 

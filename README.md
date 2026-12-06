@@ -44,6 +44,8 @@ source sql/01_schema.sql
 source sql/02_triggers.sql
 source sql/03_seed.sql
 source sql/04_security.sql
+-- upgrading a database created before catch progression? also run:
+-- source sql/05_catch_progress.sql
 -- make yourselves admins after registering in the game:
 -- UPDATE fishgame.user SET isAdmin = 1 WHERE displayName = 'matthew';
 exit
@@ -83,7 +85,7 @@ DB_HOST=127.0.0.1 DB_USER=fishgame_app DB_PASS=... DB_ADMIN_USER=fishgame_admin 
 | **Proposed features** | Login, fishing screen, fishbowl (view / search / rename / release), Pokémon-style battles, world map with territories. They follow the proposal mock-ups. |
 | **Dynamic behaviour** | Fishing uses `fetch`: the server schedules the bite and checks your reaction time. Battles are live turn-based with animated HP bars. Searches update as you type. Clicking a fish opens its info card. The fishbowl counter updates live. |
 | **Retrieve** | Fishbowl, Schools, Battle (rival list), History, Leaderboard (view), Map, Admin player list and player detail |
-| **Add** | Register (`user` + starter fish/school), catch fish (`fish`, `owns`, `acts`), create school (`school`, `in_school`), add fish to school, finish a battle (`battle`, `fights`) |
+| **Add** | Register (`user`), catch fish (`fish`, `owns`, `acts`, and `user.catchProgress`), combine fish, create school (`school`, `in_school`), add fish to school, finish a battle (`battle`, `fights`) |
 | **Update** | Rename fish or school. Battle damage and heals change `fish.healthScore`. Resting restores full health. Winning adds +1 to `maxHealth`. Change username or password. Admins can reset a username. `fishCount` is maintained by triggers. |
 | **Delete** | Release a fish. A fish dies at 0 HP (M2 "fish dies" transaction). A school is deleted when its last fish dies. Remove a fish from a school. Disband a school. Delete your own account. Admins can delete a player. |
 | **Sort / search / filter / export** | Fishbowl: search by name, type or school; filter by rarity; sort by catch order, name, type or HP; **export to CSV / JSON**. Rival search and sort. History filter and sort. Leaderboard sort. Admin search and sort. |
@@ -171,6 +173,8 @@ Most queries are used as written (marked `M2` in `src/game.php`). Some were fixe
   - Winning gives each fish in your school +1 max HP.
   - Running away counts as a loss.
 - **Rest at the reef** (Fishbowl page) restores every fish to full health, once every 5 minutes.
+- **Catch progression:** new players start with no fish. The 7 normal fish must be caught in order (a Goldfish only after a Minnow, and so on); a cast only spawns fish you've caught plus the next one. Special fish and Moby Dick only bite once all 7 are caught. `user.catchProgress` (0–7) stores how far a player has got. It never goes down, so releasing or combining fish keeps it, and trigger `user_progress_forward` stops the app from moving it more than one step at a time. The order itself is `CATCH_ORDER` in `src/recipes.php`.
+- **Combining** (Fishbowl page): 2 fish of the same type become 1 fish of the next type: Minnow → Goldfish → Catfish → Barracuda → Tuna → Swordfish → Great White Shark. Both fish must be at full health, not in a school, and not in a battle, and you must already have caught the fish they'd make. Special fish can't be made or used. The recipes are constants in `src/recipes.php`. The new fish is created like a caught fish: default name, random HP for its type, and its moves.
 - Rarity and catch odds are game constants in `src/game.php`. They depend only on `fishType`, so storing them on `fish` would break 3NF.
 
 ## 7. Demo script (about 6 minutes)

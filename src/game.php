@@ -59,17 +59,52 @@ function types_with_rarity(string $rarity): array
     return array_keys(array_filter(FISH_TYPES, fn($t) => $t['rarity'] === $rarity));
 }
 
-/** Fish that can bite in a territory: every normal fish, its special fish, and Moby Dick. */
-function territory_pool(string $slug): array
+// ---------------------------------------------------------------------
+// Catch progression (order in recipes.php, progress in user.catchProgress)
+// ---------------------------------------------------------------------
+
+/** 1–7 for the main fish (Minnow = 1), null for special / mythic fish. */
+function catch_rank(string $type): ?int
 {
-    return array_keys(array_filter(FISH_TYPES,
-        fn($t) => !isset($t['area']) || $t['area'] === '*' || $t['area'] === $slug));
+    $i = array_search($type, CATCH_ORDER, true);
+    return $i === false ? null : $i + 1;
+}
+
+/** Has a player with this progress ever caught this type? (Only main fish are tracked.) */
+function has_caught(int $progress, string $type): bool
+{
+    $rank = catch_rank($type);
+    return $rank !== null && $rank <= $progress;
+}
+
+/** Main fish: the ones already caught plus the next. Special / mythic: only after all 7. */
+function can_catch(int $progress, string $type): bool
+{
+    $rank = catch_rank($type);
+    return $rank === null ? $progress >= count(CATCH_ORDER) : $rank <= $progress + 1;
+}
+
+/** The next main fish to catch, or null once all 7 are caught. */
+function next_catch(int $progress): ?string
+{
+    return CATCH_ORDER[$progress] ?? null;
+}
+
+/**
+ * Fish that can bite in a territory: every normal fish, its special fish, and Moby Dick.
+ * With $progress, only the ones that player is allowed to catch yet.
+ */
+function territory_pool(string $slug, ?int $progress = null): array
+{
+    return array_values(array_filter(array_keys(FISH_TYPES), fn($t) =>
+        (!isset(FISH_TYPES[$t]['area']) || FISH_TYPES[$t]['area'] === '*' || FISH_TYPES[$t]['area'] === $slug)
+        && ($progress === null || can_catch($progress, $t))));
 }
 
 /** Chance (in %) of each fish in a territory, for the map legend. */
-function territory_odds(string $slug): array
+function territory_odds(string $slug, ?int $progress = null): array
 {
-    $pool = territory_pool($slug);
+    $pool = territory_pool($slug, $progress);
     $total = array_sum(array_map(fn($t) => FISH_TYPES[$t]['weight'], $pool));
     $odds = [];
     foreach ($pool as $t) {
@@ -93,30 +128,24 @@ function territory_unlocked(string $slug, int $wins): bool
     return isset(TERRITORIES[$slug]) && $wins >= TERRITORIES[$slug]['wins'];
 }
 
-/** Create a player plus a starter fish in a starter school (one transaction). */
+/** Create a player. They start with no fish and catchProgress 0 (their first catch is a Minnow). */
 function register_user(string $displayName, string $password): int
 {
-    return tx(function (PDO $pdo) use ($displayName, $password) {
-        // M2 "Create user" (userID is AUTO_INCREMENT; fishCount starts at 0)
-        $pdo->prepare('INSERT INTO `user` (displayName, password, fishCount) VALUES (?, ?, 0)')
-            ->execute([$displayName, password_hash($password, PASSWORD_DEFAULT)]);
-        $uid = (int)$pdo->lastInsertId();
-
-        $starter = random_int(0, 1) ? 'Goldfish' : 'Minnow';
-        $fish = add_fish($pdo, $uid, $starter);
-        create_school($pdo, $uid, 'Starter School', [$fish['fishID']]);
-        return $uid;
-    });
+    // M2 "Create user" (userID is AUTO_INCREMENT; fishCount and catchProgress start at 0)
+    $pdo = db();
+    $pdo->prepare('INSERT INTO `user` (displayName, password, fishCount) VALUES (?, ?, 0)')
+        ->execute([$displayName, password_hash($password, PASSWORD_DEFAULT)]);
+    return (int)$pdo->lastInsertId();
 }
 
 // ---------------------------------------------------------------------
 // Fish
 // ---------------------------------------------------------------------
 
-/** Pick a fish type for a territory, weighted by rarity. */
-function roll_fish_type(string $territory): string
+/** Pick a fish type for a territory, weighted by rarity, from the fish this player may catch. */
+function roll_fish_type(string $territory, int $progress): string
 {
-    $pool = territory_pool($territory);
+    $pool = territory_pool($territory, $progress);
     $r = random_int(1, array_sum(array_map(fn($t) => FISH_TYPES[$t]['weight'], $pool)));
     foreach ($pool as $t) {
         $r -= FISH_TYPES[$t]['weight'];
@@ -168,6 +197,34 @@ function add_fish(PDO $pdo, int $uid, string $type): array
 
     return ['fishID' => $fishID, 'nickname' => $type, 'fishType' => $type, 'healthScore' => $hp,
             'maxHealth' => $hp, 'rarity' => rarity_of($type), 'moves' => $learned, 'img' => fish_img($type)];
+}
+
+/**
+ * A player catches a fish: the fish is saved, and if it's the next fish in the
+ * catch order the player's catchProgress goes up by one, in the same transaction.
+ * Returns the fish (add_fish() shape) plus 'unlocked' = the newly catchable fish
+ * type(s), if this catch unlocked any.
+ */
+function catch_fish(int $uid, string $type): array
+{
+    return tx(function (PDO $pdo) use ($uid, $type) {
+        $st = $pdo->prepare('SELECT catchProgress FROM `user` WHERE userID = ? FOR UPDATE');
+        $st->execute([$uid]);
+        $progress = (int)$st->fetchColumn();
+        if (!can_catch($progress, $type)) {
+            throw new GameError("You can't catch a $type yet.");
+        }
+        $fish = add_fish($pdo, $uid, $type);
+        $fish['unlocked'] = [];
+        if (catch_rank($type) === $progress + 1) {
+            // The WHERE re-checks the old value, so a progress step can never be skipped or repeated.
+            $pdo->prepare('UPDATE `user` SET catchProgress = catchProgress + 1 WHERE userID = ? AND catchProgress = ?')
+                ->execute([$uid, $progress]);
+            $next = next_catch($progress + 1);
+            $fish['unlocked'] = $next !== null ? [$next] : ['special fish'];
+        }
+        return $fish;
+    });
 }
 
 /** Search / filter / sort the player's fish. Inputs are whitelisted or bound. */
@@ -268,6 +325,81 @@ function release_fish(int $uid, int $fishID): string
         throw new GameError('Fish not found.');
     }
     return $name;
+}
+
+/**
+ * Why a fish can't be used in a combine right now, or null if it can.
+ * $f needs fishID, fishType, healthScore, maxHealth and schoolID (null = no school),
+ * as returned by list_fish(). $battling = fish IDs in the player's current battle.
+ * $progress = the player's catchProgress: you can only combine into a fish you've caught.
+ */
+function combine_blocker(array $f, array $battling, int $progress): ?string
+{
+    if (!isset(COMBINE_RECIPES[$f['fishType']])) {
+        return in_array(rarity_of($f['fishType']), ['Special', 'Mythic'], true)
+            ? 'Special fish can\'t be combined.'
+            : "A {$f['fishType']} is already the biggest fish. It can't be combined.";
+    }
+    $into = COMBINE_RECIPES[$f['fishType']];
+    if (!has_caught($progress, $into)) {
+        return "Catch a $into first. You can only combine into fish you've already caught.";
+    }
+    if (in_array((int)$f['fishID'], $battling, true)) {
+        return "{$f['nickname']} is in a battle right now.";
+    }
+    if ($f['schoolID'] !== null) {
+        return "{$f['nickname']} is in a school. Remove it from the school first.";
+    }
+    if ((int)$f['healthScore'] < (int)$f['maxHealth']) {
+        return "{$f['nickname']} must be at full health. Rest at the reef first.";
+    }
+    return null;
+}
+
+/**
+ * Combine two of the player's fish of the same type into one fish of the next
+ * type (recipes in recipes.php). The two fish are deleted and the new fish is
+ * created exactly like a caught fish (default name, random HP, moves), all in
+ * one transaction. Returns the new fish (same shape as add_fish()).
+ */
+function combine_fish(int $uid, array $fishIDs, array $battling = []): array
+{
+    $fishIDs = array_values(array_unique(array_map('intval', $fishIDs)));
+    if (count($fishIDs) !== COMBINE_COUNT) {
+        throw new GameError('Pick ' . COMBINE_COUNT . ' different fish to combine.');
+    }
+    return tx(function (PDO $pdo) use ($uid, $fishIDs, $battling) {
+        // Lock the player row first (same order as add_fish / create_school), then the fish,
+        // so two tabs can't combine, school or release the same fish at once.
+        $st = $pdo->prepare('SELECT catchProgress FROM `user` WHERE userID = ? FOR UPDATE');
+        $st->execute([$uid]);
+        $progress = (int)$st->fetchColumn();
+        $in = implode(',', array_fill(0, count($fishIDs), '?'));
+        $st = $pdo->prepare("SELECT f.fishID, f.nickname, f.fishType, f.healthScore, f.maxHealth, i.schoolID
+                             FROM owns o
+                             JOIN fish f           ON f.fishID = o.fishID
+                             LEFT JOIN in_school i ON i.fishID = f.fishID
+                             WHERE o.userID = ? AND f.fishID IN ($in)
+                             FOR UPDATE");
+        $st->execute([$uid, ...$fishIDs]);
+        $rows = $st->fetchAll();
+        if (count($rows) !== count($fishIDs)) {
+            throw new GameError('Fish not found.');
+        }
+        $type = $rows[0]['fishType'];
+        foreach ($rows as $r) {
+            if ($r['fishType'] !== $type) {
+                throw new GameError('Only fish of the same type can be combined.');
+            }
+            if (($why = combine_blocker($r, $battling, $progress)) !== null) {
+                throw new GameError($why);
+            }
+        }
+        foreach ($rows as $r) {
+            kill_fish($pdo, $uid, (int)$r['fishID']);   // acts, owns (fishCount trigger), fish
+        }
+        return add_fish($pdo, $uid, COMBINE_RECIPES[$type]);
+    });
 }
 
 /** Seconds until the player may rest again (0 = now). */

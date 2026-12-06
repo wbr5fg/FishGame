@@ -15,6 +15,7 @@ if (PHP_SAPI === 'cli-server') {
 
 require __DIR__ . '/src/bootstrap.php';
 require __DIR__ . '/src/game.php';
+require __DIR__ . '/src/recipes.php';
 
 send_security_headers();
 start_session();
@@ -37,10 +38,12 @@ $routes = [
     'GET /map'              => 'map',
     'GET /fish'             => 'fishing',
     'POST /api/cast'        => 'api_cast',
+    'POST /api/spawn'       => 'api_spawn',
     'POST /api/catch'       => 'api_catch',
     'GET /fishbowl'         => 'fishbowl',
     'POST /fishbowl/rename' => 'fish_rename',
     'POST /fishbowl/release'=> 'fish_release',
+    'POST /fishbowl/combine'=> 'fish_combine',
     'GET /fishbowl/export'  => 'fish_export',
     'POST /fishbowl/rest'   => 'fish_rest',
     'GET /schools'          => 'schools',

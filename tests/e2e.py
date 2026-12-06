@@ -13,15 +13,43 @@ def register(page, name, pw="password123"):
     page.fill("input[name=password]", pw)
     page.fill("input[name=password2]", pw)
     page.click("button:has-text('Start fishing')")
-    expect(page.locator(".flash-ok")).to_contain_text("starter fish")
+    expect(page.locator(".flash-ok")).to_contain_text("catch your first fish")
+
+# Steers the hook (which follows the mouse's height) onto the fish nearest the
+# middle of the scene until something is on the hook, then clicks to reel it in.
+NEAREST_FISH_Y = """() => {
+    const sc = document.getElementById('fishing').getBoundingClientRect();
+    const mid = sc.left + sc.width / 2;
+    let best = null, bestDist = Infinity;
+    for (const el of document.querySelectorAll('.swimmer')) {
+        const r = el.getBoundingClientRect();
+        const dist = Math.abs(r.left + r.width / 2 - mid);
+        if (dist < bestDist) { bestDist = dist; best = r.top + r.height / 2; }
+    }
+    return best;
+}"""
+
+def hook_fish(page, timeout=30):
+    page.click("#cast-btn")
+    page.wait_for_selector(".swimmer", timeout=8000)
+    box = page.locator("#fishing").bounding_box()
+    x = box["x"] + box["width"] / 2
+    end = time.time() + timeout
+    while time.time() < end:
+        y = page.evaluate(NEAREST_FISH_Y)
+        if y is not None:
+            page.mouse.move(x, y)
+        if page.locator("#bite.show").count():
+            page.mouse.click(x, y)
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError("never hooked a fish")
 
 def go_fish(page, territory="big-squid-beach", times=1):
     page.goto(BASE + "/fish?t=" + territory)
     caught = []
     for _ in range(times):
-        page.click("#cast-btn")
-        page.wait_for_selector("#bite.show", timeout=8000)
-        page.click("#cast-btn")
+        hook_fish(page)
         page.wait_for_selector("#catch-modal:not([hidden])", timeout=5000)
         caught.append(page.inner_text("#catch-title"))
         page.click("#catch-close")
@@ -44,7 +72,7 @@ with sync_playwright() as p:
     # --- fishing (add) ---
     print(go_fish(A, times=3)); print(go_fish(B, times=2))
     A.goto(BASE + "/fish?t=big-squid-beach")
-    A.click("#cast-btn"); A.wait_for_selector("#bite.show"); A.click("#cast-btn")
+    hook_fish(A)
     A.wait_for_selector("#catch-modal:not([hidden])")
     A.screenshot(path=f"{SHOTS}/catch.png")
     A.fill("#catch-name", "Barry <script>alert(1)</script>")
@@ -52,11 +80,21 @@ with sync_playwright() as p:
     expect(A.locator(".flash-error")).to_contain_text("can only use")
     ok("bad characters in fish name rejected")
 
-    # too early click
+    # clicking with the hook up high (above every fish) catches nothing
     A.goto(BASE + "/fish?t=big-squid-beach")
-    A.click("#cast-btn"); time.sleep(0.3); A.click("#cast-btn")
-    expect(A.locator("#status")).to_contain_text("Too early")
-    ok("reeling before the bite misses")
+    A.click("#cast-btn"); A.wait_for_selector(".swimmer")
+    box = A.locator("#fishing").bounding_box()
+    A.mouse.click(box["x"] + box["width"] / 2, box["y"] + 90)
+    expect(A.locator("#status")).to_contain_text("Nothing on the hook")
+    ok("clicking with nothing on the hook catches nothing")
+    # the server only accepts a fish it actually spawned for this cast
+    res = A.evaluate("""async () => {
+        const r = await FG.post('/api/cast', {territory: 'big-squid-beach'});
+        const ids = r.fish.map(f => f.id);
+        return FG.post('/api/catch', {id: Math.max(...ids) + 100});
+    }""")
+    assert "missed" in res, res
+    ok("catching a fish that was never spawned is rejected")
 
     # locked territory
     A.goto(BASE + "/fish?t=narwhal-narrows")
@@ -67,7 +105,7 @@ with sync_playwright() as p:
     A.goto(BASE + "/fishbowl")
     names = fishbowl_names(A)
     print("alice bowl:", names)
-    assert len(names) == 5, names
+    assert len(names) == 4, names   # 4 catches, no starter fish
     A.screenshot(path=f"{SHOTS}/fishbowl.png", full_page=True)
     A.locator(".fish-btn").first.click(force=True)
     pop = A.locator(".fish-pop:not([hidden])")
@@ -94,11 +132,11 @@ with sync_playwright() as p:
     with A.expect_download() as d:
         A.click("a:has-text('JSON')")
     data = json.load(open(d.value.path()))
-    assert data["player"] == "alice" and len(data["fish"]) == 5
+    assert data["player"] == "alice" and len(data["fish"]) == 4
     with A.expect_download() as d:
         A.click("a:has-text('CSV')")
     csv = open(d.value.path()).read()
-    assert csv.startswith("fishID,nickname") and csv.count("\n") == 6
+    assert csv.startswith("fishID,nickname") and csv.count("\n") == 5
     ok("export JSON + CSV")
 
     # --- schools ---
@@ -109,21 +147,25 @@ with sync_playwright() as p:
         boxes.nth(i).check()
     A.click("button:has-text('Create school')")
     expect(A.locator(".flash-ok")).to_contain_text("School created")
-    assert A.locator(".school-card").count() == 2
+    assert A.locator(".school-card").count() == 1
     A.screenshot(path=f"{SHOTS}/schools.png", full_page=True)
     # rename
-    card = A.locator(".school-card").nth(1)
+    card = A.locator(".school-card").nth(0)
     card.locator("input[name=schoolName]").fill("Reef Rebels")
     card.locator("button:has-text('Rename')").click()
     expect(A.locator(".flash-ok")).to_contain_text("renamed")
     # remove fish, then add back
-    A.locator(".school-card").nth(1).locator("button:has-text('Remove')").first.click()
+    A.locator(".school-card").nth(0).locator("button:has-text('Remove')").first.click()
     expect(A.locator(".flash-ok")).to_contain_text("removed")
-    A.locator(".school-card").nth(1).locator("button:has-text('Add')").click()
+    A.locator(".school-card").nth(0).locator("button:has-text('Add')").click()
     expect(A.locator(".flash-ok")).to_contain_text("added")
-    # can't remove the last fish of the starter school
+    # can't remove the last fish of a school: make a 1-fish school from the fish left over
+    A.fill("input[name=schoolName] >> nth=-1", "Solo")
+    A.locator(".pick-fish input[type=checkbox]").first.check()
+    A.click("button:has-text('Create school')")
+    expect(A.locator(".flash-ok")).to_contain_text("School created")
     A.on("dialog", lambda dlg: dlg.accept())
-    A.locator(".school-card").nth(0).locator("button:has-text('Remove')").click()
+    A.locator(".school-card").nth(1).locator("button:has-text('Remove')").click()
     expect(A.locator(".flash-error")).to_contain_text("at least one fish")
     ok("school create / rename / add / remove / min-1 rule")
 
@@ -137,7 +179,7 @@ with sync_playwright() as p:
     # --- battle alice vs bob ---
     A.goto(BASE + "/battle?q=bob")
     A.screenshot(path=f"{SHOTS}/battle_pick.png", full_page=True)
-    A.locator("input[name=mySchool]").nth(1).check()
+    A.locator("input[name=mySchool]").nth(0).check()
     A.locator("input[name=rival]").first.check()
     A.click("button:has-text('Fight!')")
     A.wait_for_selector("#buttons .move")
@@ -230,12 +272,10 @@ with sync_playwright() as p:
     # fill the bowl to 10 and check the limit
     for _ in range(12):
         A.goto(BASE + "/fish?t=big-squid-beach")
-        A.click("#cast-btn")
         try:
-            A.wait_for_selector("#bite.show", timeout=6000)
+            hook_fish(A)
         except Exception:
             print("cast blocked:", A.inner_text("#status")); break
-        A.click("#cast-btn")
         A.wait_for_timeout(500)
     A.goto(BASE + "/fishbowl")
     print("bowl count text:", A.inner_text(".count"))

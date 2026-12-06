@@ -8,6 +8,8 @@
 -- (all tables remain in 3NF — every new column depends only on the key):
 --   user      + isAdmin     (user category: player or admin)
 --             + lastRestAt  (cool-down for resting your fish)
+--             + catchProgress (how many of the 7 main fish, in catch order, the
+--                              player has caught: 0–7; the order lives in src/recipes.php)
 --   fish      + nickname    (players can rename fish, per the proposal)
 --             + maxHealth   (healthScore is now current HP, so heals need a cap)
 --   battle    + battledAt   (history sorted by date)
@@ -34,7 +36,7 @@ DROP TABLE IF EXISTS fish;
 DROP TABLE IF EXISTS `user`;
 
 -- ---------------------------------------------------------------------
--- user(userID, displayName, password, fishCount, isAdmin, lastRestAt)
+-- user(userID, displayName, password, fishCount, isAdmin, lastRestAt, catchProgress)
 -- password holds a password_hash() digest (always starts with '$'), or
 -- '!' for a computer trainer that can never log in. The 8-character
 -- minimum from Milestone 2's assertion is checked by the app before
@@ -48,12 +50,14 @@ CREATE TABLE `user` (
   fishCount    TINYINT UNSIGNED NOT NULL DEFAULT 0,
   isAdmin      TINYINT(1)       NOT NULL DEFAULT 0,
   lastRestAt   DATETIME         NULL,
+  catchProgress TINYINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (userID),
   UNIQUE KEY uq_user_displayName (displayName),           -- case-insensitive
   CONSTRAINT chk_user_name     CHECK (REGEXP_LIKE(displayName, '^[A-Za-z0-9_ ]{3,20}$')),
   CONSTRAINT chk_user_password CHECK (password LIKE '$%' OR password = '!'),
   CONSTRAINT chk_user_fishCnt  CHECK (fishCount <= 10),
-  CONSTRAINT chk_user_isAdmin  CHECK (isAdmin IN (0, 1))
+  CONSTRAINT chk_user_isAdmin  CHECK (isAdmin IN (0, 1)),
+  CONSTRAINT chk_user_progress CHECK (catchProgress <= 7)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------

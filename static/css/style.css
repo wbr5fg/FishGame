@@ -120,6 +120,10 @@ label { display: block; }
 .map-legend ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
 .map-legend .pool img { height: 22px; margin-right: 4px; vertical-align: middle; }
 .lock { font-size: 18px; }
+.catch-progress { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.catch-progress img { height: 22px; }
+.catch-progress img.locked { filter: grayscale(1) brightness(.35); }
+.catch-progress img.next { filter: grayscale(1); outline: 2px dashed var(--accent); outline-offset: 2px; }
 
 /* ---------- fishing scene ---------- */
 .scene { position: relative; min-height: 560px; overflow: hidden; border: 4px solid rgba(0,0,0,.25); }
@@ -144,13 +148,12 @@ label { display: block; }
   position: absolute; z-index: 3; bottom: 14px; left: 50%; transform: translateX(-50%);
   background: rgba(0,0,0,.55); color: #fff; padding: 8px 16px; white-space: nowrap;
 }
-.swimmer { position: absolute; width: 110px; z-index: 1; opacity: .95; }
-.swim-0 { top: 40%; animation: swimR 14s linear infinite; }
-.swim-1 { top: 58%; animation: swimL 18s linear infinite; }
-.swim-2 { top: 70%; animation: swimR 22s linear infinite 3s; }
-.swim-3 { top: 30%; animation: swimL 26s linear infinite 6s; }
-@keyframes swimR { from { left: -160px; } to { left: 110%; } }
-@keyframes swimL { from { left: 110%; transform: scaleX(-1); } to { left: -160px; transform: scaleX(-1); } }
+/* While the line is in the water the hook follows the mouse (fishing.js sets its height). */
+.line.follow { transition: none; }
+.fishing.casting { cursor: pointer; }
+/* Swimmers are positioned every frame by fishing.js with transform. */
+.swimmer { position: absolute; left: 0; top: 0; width: 110px; z-index: 1; opacity: .95; will-change: transform; pointer-events: none; }
+.swimmer.hooked { filter: drop-shadow(0 0 6px #fff); }
 
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: grid; place-items: center; z-index: 50; }
 .modal[hidden] { display: none; }
@@ -189,14 +192,20 @@ label { display: block; }
 .size-catfish { width: 115px; } .size-barracuda, .size-tuna { width: 140px; }
 .size-swordfish, .size-narwhal, .size-great-white-shark { width: 170px; }
 .fish-pop {
-  position: absolute; z-index: 20; top: 100%; left: 50%; transform: translateX(-50%); width: 280px;
+  position: absolute; z-index: 20; top: 100%; left: 50%; width: 280px;
+  /* --pop-shift(-y) and .above are set by app.js to keep the card inside the (overflow: hidden) scene. */
+  transform: translate(calc(-50% + var(--pop-shift, 0px)), var(--pop-shift-y, 0px));
   background: #f5f0dc; border: 3px solid #2f6fd6; padding: 10px; box-shadow: 4px 4px 0 rgba(0,0,0,.3);
 }
+.fish-pop.above { top: auto; bottom: 100%; }
 .fish-pop dl { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; margin: 0 0 8px; font-size: 19px; }
 .fish-pop dt { font-weight: bold; }
 .fish-pop dd { margin: 0; }
 .fish-pop form { margin-top: 6px; }
 .fish-pop input[name=nickname] { width: 150px; font-size: 19px; }
+.fish-pop .combine { margin-top: 8px; padding-top: 6px; border-top: 2px dashed rgba(0,0,0,.2); font-size: 18px; }
+.fish-pop .combine .note { margin: 4px 0 0; font-size: 16px; color: #555; }
+.fish-pop .combine select { max-width: 150px; font-size: 17px; }
 .rarity-common { color: #555; } .rarity-uncommon { color: #1f7a3a; }
 .rarity-rare { color: #1f5fbf; } .rarity-legendary { color: #b8860b; font-weight: bold; }
 

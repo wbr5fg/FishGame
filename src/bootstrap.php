@@ -52,6 +52,11 @@ function db(string $who = 'app'): PDO
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES   => false,   // real server-side prepared statements
         PDO::ATTR_STRINGIFY_FETCHES  => false,
+        // Store every time in UTC (e.g. battle.battledAt's CURRENT_TIMESTAMP default);
+        // local_time() converts to Eastern Time for display. PHP 8.4+ renamed the
+        // constant (the old name is deprecated from 8.5); App Engine runs 8.3.
+        (defined('Pdo\Mysql::ATTR_INIT_COMMAND') ? Pdo\Mysql::ATTR_INIT_COMMAND : PDO::MYSQL_ATTR_INIT_COMMAND)
+                                     => "SET time_zone = '+00:00'",
     ]);
 }
 
@@ -156,7 +161,7 @@ function current_user(): ?array
         return null;
     }
     if ($cache === null) {
-        $st = db()->prepare('SELECT userID, displayName, fishCount, isAdmin, lastRestAt FROM `user` WHERE userID = ?');
+        $st = db()->prepare('SELECT userID, displayName, fishCount, isAdmin, lastRestAt, catchProgress FROM `user` WHERE userID = ?');
         $st->execute([$uid]);
         $cache = $st->fetch() ?: null;
         if ($cache === null) {            // account was deleted in another session
@@ -319,7 +324,7 @@ function get_str(string $key, int $maxLen = 50): string
 }
 
 /** Render a view inside the page layout. */
-function render(string $view, array $vars = [], string $title = 'Fish Game'): never
+function render(string $view, array $vars = [], string $title = 'Bait & Tackle'): never
 {
     $user = current_user();
     $flashes = take_flashes();

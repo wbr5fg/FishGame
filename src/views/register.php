@@ -1,6 +1,6 @@
 <?php $bodyClass = 'ocean'; ?>
 <section class="title-screen">
-  <h1 class="logo">Fish Game</h1>
+  <h1 class="logo">Bait & Tackle</h1>
   <form method="post" action="/register" class="panel login-panel">
     <?= csrf_field() ?>
     <div class="panel-title">New player</div>

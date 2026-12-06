@@ -53,7 +53,7 @@ $qs = fn(array $extra) => h(http_build_query(array_merge($filters, $extra)));
           <span class="minibar" title="<?= (int)$f['healthScore'] ?>/<?= (int)$f['maxHealth'] ?> HP"><meter min="0" max="<?= (int)$f['maxHealth'] ?>" low="<?= (int)ceil($f['maxHealth'] * 0.35) ?>" high="<?= (int)ceil($f['maxHealth'] * 0.7) ?>" optimum="<?= (int)$f['maxHealth'] ?>" value="<?= (int)$f['healthScore'] ?>"></meter></span>
           <img src="<?= h($f['img']) ?>" alt="<?= h($f['fishType']) ?>" class="sprite size-<?= h(fish_slug($f['fishType'])) ?>">
         </button>
-        <div class="fish-pop" id="pop-<?= (int)$f['fishID'] ?>" hidden>
+        <div class="fish-pop" id="pop-<?= (int)$f['fishID'] ?>" <?= (int)$f['fishID'] === $openID ? '' : 'hidden' ?>>
           <dl>
             <dt>Type</dt><dd><?= h($f['fishType']) ?></dd>
             <dt>Rarity</dt><dd class="rarity-<?= h(strtolower($f['rarity'])) ?>"><?= h($f['rarity']) ?></dd>
@@ -67,6 +67,28 @@ $qs = fn(array $extra) => h(http_build_query(array_merge($filters, $extra)));
             <input name="nickname" value="<?= h($f['nickname']) ?>" maxlength="30" required aria-label="New name">
             <button class="btn btn-small">Rename</button>
           </form>
+          <?php if (isset(COMBINE_RECIPES[$f['fishType']])): $into = COMBINE_RECIPES[$f['fishType']]; ?>
+            <div class="combine">
+              <strong>Combine 2 → <?= h($into) ?></strong>
+              <?php if ($f['combineBlocker'] !== null): ?>
+                <p class="note"><?= h($f['combineBlocker']) ?></p>
+              <?php elseif (!$f['partners']): ?>
+                <p class="note">Needs another <?= h($f['fishType']) ?> at full health that isn't in a school.</p>
+              <?php else: ?>
+                <form method="post" action="/fishbowl/combine" class="row"
+                      data-confirm="Combine <?= h($f['nickname']) ?> with another <?= h($f['fishType']) ?> into a <?= h($into) ?>? Both fish will be used up.">
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="fishID" value="<?= (int)$f['fishID'] ?>">
+                  <select name="partnerID" aria-label="Combine with">
+                    <?php foreach ($f['partners'] as $p): ?>
+                      <option value="<?= (int)$p['fishID'] ?>"><?= h($p['nickname']) ?> (<?= (int)$p['maxHealth'] ?> HP)</option>
+                    <?php endforeach; ?>
+                  </select>
+                  <button class="btn btn-small">Combine</button>
+                </form>
+              <?php endif; ?>
+            </div>
+          <?php endif; ?>
           <form method="post" action="/fishbowl/release" data-confirm="Release <?= h($f['nickname']) ?> back into the ocean? This can't be undone.">
             <?= csrf_field() ?>
             <input type="hidden" name="fishID" value="<?= (int)$f['fishID'] ?>">

@@ -49,6 +49,17 @@ $islands = [[200, 200, 46, 34], [135, 255, 30, 20], [255, 170, 20, 14], [90, 200
     <p class="hint">Pick a fishing spot. Win battles to unlock rarer waters.</p>
   </div>
   <aside class="panel map-legend">
+    <?php $allMain = $progress >= count(CATCH_ORDER); $next = next_catch($progress); ?>
+    <h3>Fish caught: <?= (int)$progress ?>/<?= count(CATCH_ORDER) ?></h3>
+    <div class="catch-progress">
+      <?php foreach (CATCH_ORDER as $i => $type): ?>
+        <img src="<?= h(fish_img($type)) ?>" alt="<?= h($type) ?>" title="<?= h($type) ?><?= $i < $progress ? ' (caught)' : ($i === $progress ? ' (catch next)' : ' (locked)') ?>"
+             class="<?= $i < $progress ? 'caught' : ($i === $progress ? 'next' : 'locked') ?>">
+      <?php endforeach; ?>
+    </div>
+    <p class="hint small"><?= $next !== null
+        ? 'Catch them in order. Next up: <b>' . h($next) . '</b>. Special fish unlock after all ' . count(CATCH_ORDER) . '.'
+        : 'You\'ve caught every normal fish. Special fish can bite now!' ?></p>
     <h3>Fishing spots</h3>
     <ul>
       <?php foreach (TERRITORIES as $slug => $t): $open = $wins >= $t['wins']; ?>
@@ -58,13 +69,12 @@ $islands = [[200, 200, 46, 34], [135, 255, 30, 20], [255, 170, 20, 14], [90, 200
           <div class="pool special-line">
             <img src="<?= h(fish_img($t['special'])) ?>" alt="">
             <span>Special: <b><?= h($t['special']) ?></b>
-              <small>(<?= number_format(territory_odds($slug)[$t['special']], 1) ?>%)</small></span>
+              <small>(<?= $allMain ? number_format(territory_odds($slug, $progress)[$t['special']], 1) . '%' : 'locked' ?>)</small></span>
           </div>
         </li>
       <?php endforeach; ?>
     </ul>
-    <p class="hint small">Normal fish (Minnow, Goldfish, Catfish, Barracuda, Tuna, Swordfish, Great White Shark)
-      live everywhere. Moby Dick can surface anywhere… very rarely
-      (<?= number_format(territory_odds('big-squid-beach')['Moby Dick'], 1) ?>%).</p>
+    <p class="hint small">Normal fish live everywhere. Moby Dick can surface anywhere… very rarely
+      (<?= $allMain ? number_format(territory_odds('big-squid-beach', $progress)['Moby Dick'], 1) . '%' : 'locked until you\'ve caught every normal fish' ?>).</p>
   </aside>
 </section>

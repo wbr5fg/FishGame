@@ -13,7 +13,7 @@
 <body class="<?= h($bodyClass ?? '') ?>">
 <?php if ($user): ?>
 <header class="topbar">
-  <a class="brand" href="/map">Fish Game</a>
+  <a class="brand" href="/map">Bait & Tackle</a>
   <nav>
     <a href="/map">Map</a>
     <a href="/fishbowl">Fishbowl <span class="pill"><?= (int)$user['fishCount'] ?>/<?= MAX_FISH ?></span></a>

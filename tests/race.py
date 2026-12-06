@@ -16,9 +16,10 @@ op1,t1,html=session(); op2,t2,_=session()
 # release one fish so exactly one slot is free
 fid=re.search(r'name="fishID" value="(\d+)"',html).group(1)
 op1.open(BASE+"/fishbowl/release", urllib.parse.urlencode({"_csrf":t1,"fishID":fid}).encode())
-print(post(op1,t1,"/api/cast",{"territory":"big-squid-beach"}), post(op2,t2,"/api/cast",{"territory":"big-squid-beach"}))
-time.sleep(4.6)
+c1=post(op1,t1,"/api/cast",{"territory":"big-squid-beach"}); c2=post(op2,t2,"/api/cast",{"territory":"big-squid-beach"})
+print(c1, c2)
+ids={"s1":c1["fish"][0]["id"],"s2":c2["fish"][0]["id"]}
 res={}
-th=[threading.Thread(target=lambda k,o,t: res.__setitem__(k,post(o,t,"/api/catch",{})),args=(k,o,t)) for k,o,t in [("s1",op1,t1),("s2",op2,t2)]]
+th=[threading.Thread(target=lambda k,o,t: res.__setitem__(k,post(o,t,"/api/catch",{"id":ids[k]})),args=(k,o,t)) for k,o,t in [("s1",op1,t1),("s2",op2,t2)]]
 [x.start() for x in th]; [x.join() for x in th]
 print(res)

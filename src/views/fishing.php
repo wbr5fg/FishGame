@@ -7,10 +7,8 @@
     <button class="btn" id="cast-btn">Click to Fish!</button>
   </div>
   <div class="line" id="line"><div class="hook" id="hook"></div><div class="bite" id="bite">!</div></div>
-  <?php foreach (['Goldfish', 'Catfish', $territory['special'], 'Barracuda'] as $i => $ft): ?>
-    <img class="swimmer swim-<?= $i ?> size-<?= h(fish_slug($ft)) ?>" src="<?= h(fish_img($ft)) ?>" alt="">
-  <?php endforeach; ?>
-  <div class="status" id="status" aria-live="polite">Cast your line and wait for a bite…</div>
+  <?php /* Swimming fish are added by fishing.js from what the server spawns. */ ?>
+  <div class="status" id="status" aria-live="polite">Cast your line, then move the hook onto a fish and click!</div>
 </section>
 
 <div class="modal" id="catch-modal" hidden>

@@ -38,14 +38,49 @@ document.querySelectorAll('.spot.locked').forEach(a =>
   a.addEventListener('click', e => { e.preventDefault(); alert(a.dataset.locked); }));
 
 // Fishbowl: click a fish to open its info card.
+// The scene clips overflow, so keep the card inside it: slide it sideways at the
+// ends of a row, and open it above the fish when there's no room below (lower rows).
+function placePop(pop) {
+  pop.classList.remove('above');
+  pop.style.removeProperty('--pop-shift');
+  pop.style.removeProperty('--pop-shift-y');
+  const bounds = pop.closest('.scene')?.getBoundingClientRect();
+  if (!bounds) return;
+  const margin = 8;
+  let r = pop.getBoundingClientRect();
+
+  if (r.bottom > bounds.bottom - margin) {
+    const fishTop = pop.parentElement.getBoundingClientRect().top;
+    if (fishTop - r.height >= bounds.top + margin) {
+      pop.classList.add('above');
+    } else {
+      // Fits neither above nor below: slide it up as far as the top edge allows.
+      const up = Math.min(r.bottom - (bounds.bottom - margin), r.top - (bounds.top + margin));
+      if (up > 0) pop.style.setProperty('--pop-shift-y', `${-up}px`);
+    }
+    r = pop.getBoundingClientRect();
+  }
+
+  let shift = 0;
+  if (r.left < bounds.left + margin) shift = bounds.left + margin - r.left;
+  else if (r.right > bounds.right - margin) shift = bounds.right - margin - r.right;
+  if (shift) pop.style.setProperty('--pop-shift', `${shift}px`);
+}
 document.querySelectorAll('.fish-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     const pop = document.getElementById(btn.dataset.pop);
     const wasOpen = !pop.hidden;
     document.querySelectorAll('.fish-pop').forEach(p => (p.hidden = true));
     pop.hidden = wasOpen;
+    if (!pop.hidden) placePop(pop);
   });
 });
+// A card the server opened (e.g. the new fish after combining) still needs placing.
+// Place it again once the sprites have loaded, since they change the row layout.
+const placeOpenPops = () => document.querySelectorAll('.fish-pop:not([hidden])').forEach(placePop);
+placeOpenPops();
+window.addEventListener('load', placeOpenPops);
+window.addEventListener('resize', placeOpenPops);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') document.querySelectorAll('.fish-pop').forEach(p => (p.hidden = true));
 });

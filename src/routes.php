@@ -15,7 +15,7 @@ function route_login_form(): void
     if (current_user_id()) {
         redirect('/map');
     }
-    render('login', [], 'Fish Game — Log in');
+    render('login', [], 'Bait & Tackle — Log in');
 }
 
 function route_login(): void
@@ -57,7 +57,7 @@ function route_register_form(): void
     if (current_user_id()) {
         redirect('/map');
     }
-    render('register', [], 'Fish Game — New player');
+    render('register', [], 'Bait & Tackle — New player');
 }
 
 function route_register(): void
@@ -75,7 +75,7 @@ function route_register(): void
         redirect('/register');
     }
     login_user($uid);
-    flash('ok', 'Welcome! You got a starter fish in your "Starter School". Go catch some more!');
+    flash('ok', 'Welcome! Pick a fishing spot and catch your first fish: a Minnow.');
     redirect('/map');
 }
 
@@ -89,7 +89,7 @@ function route_logout(): void
 function route_map(): void
 {
     $uid = require_login();
-    render('map', ['wins' => user_wins($uid)], 'World Map');
+    render('map', ['wins' => user_wins($uid), 'progress' => (int)current_user()['catchProgress']], 'World Map');
 }
 
 function route_fishing(): void
@@ -116,9 +116,42 @@ function route_api_cast(): void
     if ((int)current_user()['fishCount'] >= MAX_FISH) {
         json_out(['error' => 'Your fishbowl is full (10/10). Release a fish first.'], 400);
     }
-    $wait = random_int(1500, 4500) / 1000;
-    $_SESSION['cast'] = ['t' => $slug, 'biteAt' => microtime(true) + $wait];
-    json_out(['biteIn' => $wait]);
+    // The server decides which fish swim past (weighted by rarity) and remembers them,
+    // so the player can only catch a fish that was really spawned for this cast.
+    // 'p' = catchProgress: only fish this player may catch yet are spawned. It can only
+    // change by catching, which ends the cast, so it's safe to remember for the cast.
+    $_SESSION['cast'] = ['t' => $slug, 'p' => (int)current_user()['catchProgress'], 'fish' => [],
+                         'next' => 1, 'lastSpawn' => microtime(true)];
+    $fish = [];
+    for ($i = 0; $i < 3; $i++) {
+        $fish[] = spawn_cast_fish($_SESSION['cast']);
+    }
+    json_out(['fish' => $fish]);
+}
+
+/** Another fish swims into view while the line is in the water. */
+function route_api_spawn(): void
+{
+    require_login();
+    if (!isset($_SESSION['cast'])) {
+        json_out(['error' => 'Cast your line first.'], 400);
+    }
+    $now = microtime(true);
+    if ($now - $_SESSION['cast']['lastSpawn'] < 0.8) {
+        json_out(['error' => 'Slow down.'], 429);
+    }
+    $_SESSION['cast']['lastSpawn'] = $now;
+    json_out(['fish' => spawn_cast_fish($_SESSION['cast'])]);
+}
+
+/** Roll a fish for the current cast and remember it (only the most recent 20). */
+function spawn_cast_fish(array &$cast): array
+{
+    $id = $cast['next']++;
+    $type = roll_fish_type($cast['t'], $cast['p']);
+    $cast['fish'][$id] = $type;
+    $cast['fish'] = array_slice($cast['fish'], -20, null, true);
+    return ['id' => $id, 'type' => $type, 'img' => fish_img($type)];
 }
 
 function route_api_catch(): void
@@ -129,15 +162,12 @@ function route_api_catch(): void
     if (!$cast) {
         json_out(['error' => 'Cast your line first.'], 400);
     }
-    $now = microtime(true);
-    if ($now < $cast['biteAt'] - 0.15) {
-        json_out(['missed' => 'Too early! You scared the fish away.']);
+    $id = (int)(json_body()['id'] ?? 0);
+    $type = $cast['fish'][$id] ?? null;
+    if ($type === null) {
+        json_out(['missed' => 'The fish got away!']);
     }
-    if ($now > $cast['biteAt'] + 2.5) {
-        json_out(['missed' => 'Too slow! The fish got away.']);
-    }
-    $type = roll_fish_type($cast['t']);
-    $fish = tx(fn(PDO $pdo) => add_fish($pdo, $uid, $type));
+    $fish = catch_fish($uid, $type);
     $fish['count'] = (int)current_user()['fishCount'] + 1;
     json_out(['fish' => $fish]);
 }
@@ -158,8 +188,40 @@ function route_fishbowl(): void
     $uid = require_login();
     $f = fishbowl_filters();
     $fish = list_fish($uid, $f['q'], $f['rarity'], $f['sort'], $f['dir']);
+
+    // Combine partners come from the whole bowl, not just the fish the search shows.
+    $all = ($f['q'] === '' && $f['rarity'] === '') ? $fish : list_fish($uid);
+    $battling = battling_fish_ids();
+    $progress = (int)current_user()['catchProgress'];
+    $ready = array_filter($all, fn($x) => combine_blocker($x, $battling, $progress) === null);
+    foreach ($fish as &$x) {
+        $x['combineBlocker'] = combine_blocker($x, $battling, $progress);
+        $x['partners'] = $x['combineBlocker'] !== null ? [] : array_values(array_filter($ready,
+            fn($p) => $p['fishType'] === $x['fishType'] && $p['fishID'] !== $x['fishID']));
+    }
+    unset($x);
+
     render('fishbowl', ['fish' => $fish, 'filters' => $f, 'total' => (int)current_user()['fishCount'],
-                        'restWait' => rest_wait(current_user()['lastRestAt'])], 'Fishbowl');
+                        'restWait' => rest_wait(current_user()['lastRestAt']),
+                        'openID' => (int)get_str('open', 10)], 'Fishbowl');
+}
+
+/** IDs of the player's fish in the battle that's in progress (empty if none). */
+function battling_fish_ids(): array
+{
+    $b = $_SESSION['battle'] ?? null;
+    if (!$b || $b['over']) {
+        return [];
+    }
+    return array_map(fn($f) => (int)$f['fishID'], $b['me']['fish']);
+}
+
+function route_fish_combine(): void
+{
+    $uid = require_login();
+    $new = combine_fish($uid, [post_int('fishID'), post_int('partnerID')], battling_fish_ids());
+    flash('ok', 'Your fish combined into a ' . $new['fishType'] . '! Give it a name below.');
+    redirect('/fishbowl?open=' . $new['fishID']);
 }
 
 function route_fish_rest(): void

@@ -27,9 +27,9 @@ CREATE ROLE 'fish_owner', 'fish_developer', 'fish_app_player', 'fish_app_admin',
 -- ---------- developers ----------
 GRANT ALL PRIVILEGES ON fishgame.* TO 'fish_owner';
 
-GRANT SELECT (userID, displayName, fishCount, isAdmin, lastRestAt) ON fishgame.`user` TO 'fish_developer';
+GRANT SELECT (userID, displayName, fishCount, isAdmin, lastRestAt, catchProgress) ON fishgame.`user` TO 'fish_developer';
 GRANT INSERT, DELETE                          ON fishgame.`user`    TO 'fish_developer';
-GRANT UPDATE (displayName, lastRestAt)        ON fishgame.`user`    TO 'fish_developer';
+GRANT UPDATE (displayName, lastRestAt, catchProgress) ON fishgame.`user` TO 'fish_developer';
 GRANT SELECT, INSERT, UPDATE, DELETE          ON fishgame.fish      TO 'fish_developer';
 GRANT SELECT, INSERT, UPDATE, DELETE          ON fishgame.moves     TO 'fish_developer';
 GRANT SELECT, INSERT, UPDATE, DELETE          ON fishgame.school    TO 'fish_developer';
@@ -41,10 +41,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE          ON fishgame.fights    TO 'fish_dev
 GRANT SELECT                                  ON fishgame.leaderboard TO 'fish_developer';
 
 -- ---------- end users: players (fishgame_app) ----------
--- user: register, log in, change own name/password, rest cooldown, delete own account.
---       fishCount (triggers only) and isAdmin are NOT updatable.
+-- user: register, log in, change own name/password, rest cooldown, catch progress,
+--       delete own account. fishCount (triggers only) and isAdmin are NOT updatable.
+--       catchProgress can only step forward by one (trigger user_progress_forward).
 GRANT SELECT, INSERT, DELETE                  ON fishgame.`user`    TO 'fish_app_player';
-GRANT UPDATE (displayName, password, lastRestAt) ON fishgame.`user` TO 'fish_app_player';
+GRANT UPDATE (displayName, password, lastRestAt, catchProgress) ON fishgame.`user` TO 'fish_app_player';
 -- fish: catch, release, rename, take damage / heal. fishType is not updatable.
 GRANT SELECT, INSERT, DELETE                  ON fishgame.fish      TO 'fish_app_player';
 GRANT UPDATE (nickname, healthScore, maxHealth) ON fishgame.fish    TO 'fish_app_player';
@@ -60,7 +61,7 @@ GRANT SELECT                                  ON fishgame.leaderboard TO 'fish_a
 
 -- ---------- end users: admins (fishgame_admin) ----------
 -- Moderation only: no INSERT anywhere, can't touch fish stats, battles or moves.
-GRANT SELECT (userID, displayName, fishCount, isAdmin, lastRestAt) ON fishgame.`user` TO 'fish_app_admin';
+GRANT SELECT (userID, displayName, fishCount, isAdmin, lastRestAt, catchProgress) ON fishgame.`user` TO 'fish_app_admin';
 GRANT UPDATE (displayName)                    ON fishgame.`user`    TO 'fish_app_admin';
 GRANT DELETE                                  ON fishgame.`user`    TO 'fish_app_admin';
 GRANT SELECT, DELETE                          ON fishgame.fish      TO 'fish_app_admin';
@@ -74,7 +75,7 @@ GRANT SELECT ON fishgame.fights    TO 'fish_app_admin';
 GRANT SELECT ON fishgame.leaderboard TO 'fish_app_admin';
 
 -- ---------- graders / reports ----------
-GRANT SELECT (userID, displayName, fishCount, isAdmin) ON fishgame.`user` TO 'fish_readonly';
+GRANT SELECT (userID, displayName, fishCount, isAdmin, catchProgress) ON fishgame.`user` TO 'fish_readonly';
 GRANT SELECT ON fishgame.fish        TO 'fish_readonly';
 GRANT SELECT ON fishgame.moves       TO 'fish_readonly';
 GRANT SELECT ON fishgame.school      TO 'fish_readonly';

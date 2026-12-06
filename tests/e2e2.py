@@ -12,7 +12,15 @@ def register(page, name, pw="password123"):
     page.fill("input[name=displayName]", name)
     page.fill("input[name=password]", pw); page.fill("input[name=password2]", pw)
     page.click("button:has-text('Start fishing')")
-    expect(page.locator(".flash-ok")).to_contain_text("starter fish")
+    expect(page.locator(".flash-ok")).to_contain_text("catch your first fish")
+
+def give_school_fish(name):
+    """New players start with no fish: give one a Goldfish in a 1-fish school (what the old starter fish was)."""
+    uid = sql(f"SELECT userID FROM user WHERE displayName='{name}'")
+    sql(f"INSERT INTO fish (nickname, healthScore, maxHealth, fishType) VALUES ('Goldfish', 12, 12, 'Goldfish');"
+        f"SET @f = LAST_INSERT_ID(); INSERT INTO owns VALUES (@f, {uid});"
+        f"INSERT INTO acts VALUES (@f, 'Fin Flick', 'Goldfish'), (@f, 'Bubble Shield', 'Goldfish');"
+        f"INSERT INTO school VALUES (1, {uid}, 'Starter School'); INSERT INTO in_school VALUES (@f, 1, {uid});")
 
 def fight(page, rival_query):
     page.goto(BASE + "/battle?q=" + rival_query)
@@ -32,6 +40,7 @@ with sync_playwright() as p:
         pg.on("dialog", lambda d: d.accept())
         pg.on("pageerror", lambda e: print("JS ERROR", e))
     register(C, "carol"); register(D, "dave")
+    give_school_fish("carol"); give_school_fish("dave")
     cid = int(sql("SELECT userID FROM user WHERE displayName='carol'"))
 
     # --- death: carol's only fish has 1 HP, fights Old Salt's Deep Divers ---
