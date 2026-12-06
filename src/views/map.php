@@ -2,12 +2,10 @@
 $bodyClass = 'night';
 $spots = [
     'siren-sea'       => [110, 140, '#7fd3ff'],
-    'giant-clam-cove' => [300, 125, '#ffd6f0'],
-    'narwhal-narrows' => [305, 265, '#e6f7ff'],
-    'big-squid-beach' => [185, 320, '#ffe7a3'],
+    'giant-clam-cove' => [310, 125, '#ffd6f0'],
+    'narwhal-narrows' => [305, 245, '#dbe0e3'],
+    'big-squid-beach' => [185, 215, '#ffe7a3'],
 ];
-$islands = [[200, 200, 46, 34], [135, 255, 30, 20], [255, 170, 20, 14], [90, 200, 12, 9], [245, 300, 16, 11],
-            [320, 190, 10, 8], [160, 95, 22, 15], [240, 80, 12, 9], [70, 270, 9, 7], [330, 330, 9, 7]];
 ?>
 <section class="map-wrap">
   <div class="panel map-panel">
@@ -19,7 +17,7 @@ $islands = [[200, 200, 46, 34], [135, 255, 30, 20], [255, 170, 20, 14], [90, 200
       <rect width="400" height="400" fill="#0b0b1e"/>
       <?php for ($i = 0; $i < 40; $i++): $x = ($i * 97) % 400; $y = ($i * 61) % 400; ?>
         <rect x="<?= $x ?>" y="<?= $y ?>" width="2" height="2" fill="#cfd8ff" opacity=".6"/>
-      <?php endfor; ?> <image>
+      <?php endfor; ?>
 
       <image href="/static/img/background/earth.png" x="0" y="0" width="400" height="400" preserveAspectRatio="xMidYMid slice"/>      <?php foreach (TERRITORIES as $slug => $t):
         [$x, $y, $glow] = $spots[$slug];
