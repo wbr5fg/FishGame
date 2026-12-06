@@ -46,7 +46,7 @@ function fish_slug(string $type): string
 
 function fish_img(string $type): string
 {
-    return '/static/img/fish/' . fish_slug($type) . '.svg';
+    return '/static/img/fish/' . fish_slug($type) . '.png';
 }
 
 function rarity_of(string $type): string
