@@ -19,19 +19,9 @@ $islands = [[200, 200, 46, 34], [135, 255, 30, 20], [255, 170, 20, 14], [90, 200
       <rect width="400" height="400" fill="#0b0b1e"/>
       <?php for ($i = 0; $i < 40; $i++): $x = ($i * 97) % 400; $y = ($i * 61) % 400; ?>
         <rect x="<?= $x ?>" y="<?= $y ?>" width="2" height="2" fill="#cfd8ff" opacity=".6"/>
-      <?php endfor; ?>
-      <circle cx="200" cy="200" r="188" fill="#1f6fd1"/>
-      <circle cx="200" cy="200" r="180" fill="#2b8ae8"/>
-      <circle cx="200" cy="200" r="150" fill="none" stroke="#4aa3f0" stroke-width="2" stroke-dasharray="6 10"/>
-      <?php foreach ($islands as [$x, $y, $rx, $ry]): ?>
-        <ellipse cx="<?= $x ?>" cy="<?= $y + 3 ?>" rx="<?= $rx + 4 ?>" ry="<?= $ry + 4 ?>" fill="#e9d9a6"/>
-        <ellipse cx="<?= $x ?>" cy="<?= $y ?>" rx="<?= $rx ?>" ry="<?= $ry ?>" fill="#4caf50"/>
-        <?php if ($rx > 20): ?>
-          <polygon points="<?= $x - 14 ?>,<?= $y + 6 ?> <?= $x ?>,<?= $y - 20 ?> <?= $x + 14 ?>,<?= $y + 6 ?>" fill="#9e9e9e"/>
-          <polygon points="<?= $x - 5 ?>,<?= $y - 11 ?> <?= $x ?>,<?= $y - 20 ?> <?= $x + 5 ?>,<?= $y - 11 ?>" fill="#fff"/>
-        <?php endif; ?>
-      <?php endforeach; ?>
-      <?php foreach (TERRITORIES as $slug => $t):
+      <?php endfor; ?> <image>
+
+      <image href="/static/img/background/earth.png" x="0" y="0" width="400" height="400" preserveAspectRatio="xMidYMid slice"/>      <?php foreach (TERRITORIES as $slug => $t):
         [$x, $y, $glow] = $spots[$slug];
         $open = $wins >= $t['wins']; ?>
         <a href="<?= $open ? '/fish?t=' . h($slug) : '#' ?>" class="spot <?= $open ? 'open' : 'locked' ?>"
