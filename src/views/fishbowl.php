@@ -1,5 +1,5 @@
 <?php
-$bodyClass = 'ocean';
+$bodyClass = 'underwater';
 $qs = fn(array $extra) => h(http_build_query(array_merge($filters, $extra)));
 ?>
 <section class="scene bowl">

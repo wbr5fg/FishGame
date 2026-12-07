@@ -31,7 +31,7 @@ body.ocean, body:not(.night) {
   background-attachment: fixed;
 }
 body.night { background: #0b0b1e; }
-/* Fishing and battle pages: underwater.png covers the whole window. */
+/* Fishing, battle and fishbowl pages: underwater.png covers the whole window. */
 body.underwater { min-height: 100vh; background: #00506e url('/static/img/background/underwater.png') center / cover no-repeat fixed; }
 /* Fishing: the play area fills everything below the top bar. */
 body.fishing-page { display: flex; flex-direction: column; }
