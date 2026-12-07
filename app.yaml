@@ -7,7 +7,7 @@ entrypoint: serve index.php
 env_variables:
   APP_ENV: production
   APP_TIMEZONE: America/New_York
-  DB_SOCKET: /cloudsql/YOUR_PROJECT_ID:YOUR_REGION:fish-game-sql-instance
+  DB_SOCKET: /cloudsql/YOUR_PROJECT_ID:YOUR_REGION:fishgame-db
   DB_NAME: fishgame
   # player pages
   DB_USER: fishgame_app
