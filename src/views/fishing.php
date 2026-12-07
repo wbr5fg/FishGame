@@ -1,4 +1,4 @@
-<?php $bodyClass = 'ocean'; ?>
+<?php $bodyClass = 'underwater fishing-page'; ?>
 <section class="scene fishing" id="fishing" data-territory="<?= h($slug) ?>">
   <div class="scene-top">
     <a href="/map" class="btn btn-small">&larr; Map</a>

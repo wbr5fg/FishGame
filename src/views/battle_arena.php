@@ -1,3 +1,4 @@
+<?php $bodyClass = 'underwater'; ?>
 <section class="arena" id="arena" data-state="<?= h(json_encode($state)) ?>">
   <aside class="side side-me">
     <div class="side-name" id="me-player"></div>

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
 <link rel="stylesheet" href="/static/css/style.css">
-<link rel="icon" href="/static/img/fish/goldfish.svg">
+<link rel="icon" href="/static/img/fish/goldfish.png">
 </head>
 <body class="<?= h($bodyClass ?? '') ?>">
 <?php if ($user): ?>

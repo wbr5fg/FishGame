@@ -31,6 +31,12 @@ body.ocean, body:not(.night) {
   background-attachment: fixed;
 }
 body.night { background: #0b0b1e; }
+/* Fishing and battle pages: underwater.png covers the whole window. */
+body.underwater { min-height: 100vh; background: #00506e url('/static/img/background/underwater.png') center / cover no-repeat fixed; }
+/* Fishing: the play area fills everything below the top bar. */
+body.fishing-page { display: flex; flex-direction: column; }
+.fishing-page main { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: none; padding: 0; }
+.fishing-page .flash { margin: 14px; }
 img { image-rendering: pixelated; }
 a { color: #0b4f8a; }
 h1, h2, h3, .btn, .panel-title, .brand, .tag { font-family: var(--pixel); font-weight: normal; }
@@ -127,8 +133,7 @@ label { display: block; }
 
 /* ---------- fishing scene ---------- */
 .scene { position: relative; min-height: 560px; overflow: hidden; border: 4px solid rgba(0,0,0,.25); }
-.fishing { height: 70vh; min-height: 460px; 
-background: url('/static/img/background/underwater.png') center / cover no-repeat;}
+.fishing { flex: 1; min-height: 460px; border: 0; }   /* background comes from body.underwater */
 .scene-top { position: absolute; z-index: 3; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; }
 .scene-name { font-family: var(--pixel); font-size: 14px; color: #fff; text-shadow: 2px 2px 0 #0a4a5a; }
 .line {
@@ -251,7 +256,7 @@ background: url('/static/img/background/underwater.png') center / cover no-repea
 .roster img.fainted, .fighter img.fainted { filter: grayscale(1); opacity: .4; }
 .field {
   position: relative;
-  background: url('/static/img/background/underwater.png') center / cover no-repeat;
+  background: url('/static/img/background/underwater.png') center / cover no-repeat fixed;   /* lines up with the page */
 }
 .turn { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: #e9e9e9; border-radius: 16px; padding: 2px 18px; }
 .fighter { position: absolute; display: grid; justify-items: center; gap: 4px; transition: transform .15s; }
@@ -316,7 +321,7 @@ html { background: #d8c8a4; }
 .special-line { display: flex; align-items: center; gap: 6px; font-size: 19px; }
 .special-line img { height: 26px; }
 .hint.small { font-size: 17px; margin-top: 14px; }
-.scene-name small { display: block; font-family: var(--body); font-size: 18px; text-align: center; }
+.scene-name small { display: block; font-family: var(--body); color:#fff; font-size: 18px; text-align: center; }
 .minibar meter { width: 70px; height: 10px; }
 .warn { background: #fff1c9; border: 3px solid #e0a800; padding: 8px 12px; }
 .admin-link { color: var(--accent) !important; }
